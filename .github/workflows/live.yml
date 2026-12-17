@@ -43,9 +43,9 @@ jobs:
       matrix:
         include:
           # fill_modes: what the exchange does with post-only and fill-or-kill
-          # orders. US demo takes both; Ontario demo runs a release without
-          # fill modes that places them as normal orders, which the example
-          # detects, cancels and stops at.
+          # orders. "on" checks both are taken; "ignored" checks the example
+          # notices an exchange that places them as normal orders and stops.
+          # Both demo exchanges take them.
           - name: us-demo
             prefix: US_DEMO
             region: us
@@ -55,7 +55,7 @@ jobs:
             prefix: ONTARIO_DEMO
             region: ontario
             env: demo
-            fill_modes: ignored
+            fill_modes: "on"
     name: live (${{ matrix.name }})
     env:
       STX_REGION: ${{ matrix.region }}
@@ -97,6 +97,8 @@ jobs:
         run: |
           set -o pipefail
           bin/trade | tee trade.log
+          # A demo exchange can have no market to rest on for a while: skip, don't fail.
+          if grep -q '^No open market right now' trade.log; then echo "::notice::no open market to rest a buy on ${{ matrix.name }} right now; trade is skipped"; exit 0; fi
           grep -q '^Placed: ' trade.log || { echo "::error::trade placed no order on ${{ matrix.name }}"; exit 1; }
           grep -q '^Final:   status cancelled' trade.log || { echo "::error::trade did not end with its order cancelled on ${{ matrix.name }}"; exit 1; }
 
@@ -104,6 +106,7 @@ jobs:
         run: |
           set -o pipefail
           bin/fill-modes | tee fill-modes.log
+          if grep -q '^No open market right now' fill-modes.log; then echo "::notice::no open market to rest a buy on ${{ matrix.name }} right now; fill-modes is skipped"; exit 0; fi
           fail() { echo "::error::fill-modes on ${{ matrix.name }}: $1"; exit 1; }
           if [ "${{ matrix.fill_modes }}" = "on" ]; then
             grep -q '^Resting: status open  fill mode post_only' fill-modes.log || fail "the post-only order did not rest"
@@ -124,6 +127,7 @@ jobs:
         run: |
           set -o pipefail
           bin/live 10 | tee live.log
+          if grep -q '^No open market to watch right now' live.log; then echo "::notice::no open market to watch on ${{ matrix.name }} right now; live is skipped"; exit 0; fi
           grep -q '^\[account\] available ' live.log || { echo "::error::live received no account snapshot on ${{ matrix.name }}"; exit 1; }
           grep -q '^Closed\. ' live.log || { echo "::error::live did not close cleanly on ${{ matrix.name }}"; exit 1; }
 
@@ -167,6 +171,12 @@ jobs:
           maker=$!
           sleep 8
           bin/combos 30 | tee combos.log
+          # A demo exchange can lack two open markets from different events for a while: skip, don't fail.
+          if grep -q '^Found [0-9]* open market(s) from different events' combos.log; then
+            kill -INT "$maker" 2>/dev/null || true
+            echo "::notice::not enough open markets for a combo on ${{ matrix.name }} right now; combos is skipped"
+            exit 0
+          fi
           grep -q '^Bought: ' combos.log || { echo "::error::combos bought nothing on ${{ matrix.name }}"; exit 1; }
           grep -q '^Sold: ' combos.log || { echo "::error::combos did not cash out on ${{ matrix.name }}"; exit 1; }
           grep -q '^Final:   position 0' combos.log || { echo "::error::combos left a position on ${{ matrix.name }}"; exit 1; }

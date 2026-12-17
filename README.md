@@ -127,7 +127,7 @@ Placed:  status accepted  fill mode fill_or_kill
 Killed:  status cancelled  filled 0.00
 ```
 
-An exchange that has not enabled a fill mode refuses the order with an error matching `stx.ErrNotAvailable`. An exchange without fill modes may instead place the order as a normal limit order, which could trade. The program checks `FillMode` on the placed order, cancels it when it is not the mode it sent, and stops before the orders that would trade. On the Ontario demo exchange, which does not have fill modes yet:
+An exchange that has not enabled a fill mode refuses the order with an error matching `stx.ErrNotAvailable`. An exchange without fill modes may instead place the order as a normal limit order, which could trade. The program checks `FillMode` on the placed order, cancels it when it is not the mode it sent, and stops before the orders that would trade. On an exchange without fill modes:
 
 ```text
 Market:  Rowan Profs at La Salle Explorers: NCAABW ROW @ LAS
