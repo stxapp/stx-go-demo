@@ -43,9 +43,9 @@ jobs:
       matrix:
         include:
           # fill_modes: what the exchange does with post-only and fill-or-kill
-          # orders. US demo takes both; Ontario demo runs a release without
-          # fill modes that places them as normal orders, which the example
-          # detects, cancels and stops at.
+          # orders. "on" checks both are taken; "ignored" checks the example
+          # notices an exchange that places them as normal orders and stops.
+          # Both demo exchanges take them.
           - name: us-demo
             prefix: US_DEMO
             region: us
@@ -55,7 +55,7 @@ jobs:
             prefix: ONTARIO_DEMO
             region: ontario
             env: demo
-            fill_modes: ignored
+            fill_modes: "on"
     name: live (${{ matrix.name }})
     env:
       STX_REGION: ${{ matrix.region }}
